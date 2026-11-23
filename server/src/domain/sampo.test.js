@@ -26,6 +26,7 @@ import {
   remindDue,
   updateWindow,
   expireDue,
+  dropPastOnceWindows,
   withdrawRequest,
 } from "./sampo.js";
 import { addToBlacklist, addToWhitelist, deleteProfile, profileSettings, ratingSummary, removeFromBlacklist, saveProfile, searchDancers, setBlockedLevels, setDanceLevel, setSampoTotal, setUserAchievements } from "./profile.js";
@@ -783,6 +784,43 @@ test("deleting a free series removes every day", async () => {
   await deleteWindow(sql, guest, created.id, "series");
   assert.deepEqual(await freePeople(sql, first, host, "Олег"), []);
   assert.deepEqual(await freePeople(sql, second, host, "Олег"), []);
+});
+
+test("one-off windows from a past week are dropped, repeats stay", async () => {
+  const guest = await makeUser("Прошлые окна");
+  await sql`
+    INSERT INTO availability_windows (id, user_id, kind, starts_at, ends_at, blocked)
+    VALUES
+      (${crypto.randomUUID()}, ${guest}, 'once', ${new Date("2026-11-16T13:00:00.000Z")}, ${new Date("2026-11-16T15:00:00.000Z")}, false),
+      (${crypto.randomUUID()}, ${guest}, 'once', ${new Date("2026-11-16T16:00:00.000Z")}, ${new Date("2026-11-16T17:00:00.000Z")}, true),
+      (${crypto.randomUUID()}, ${guest}, 'once', ${new Date("2026-11-23T05:00:00.000Z")}, ${new Date("2026-11-23T07:00:00.000Z")}, false)
+  `;
+  await createWindow(sql, guest, { kind: "daily", localStart: "18:00", localEnd: "20:00" });
+  await dropPastOnceWindows(sql, new Date("2026-11-23T08:00:00.000Z"), guest);
+  const rows = await sql`
+    SELECT kind, blocked FROM availability_windows WHERE user_id = ${guest} ORDER BY kind, blocked
+  `;
+  assert.deepEqual(
+    rows.map((row) => `${row.kind}:${row.blocked}`),
+    ["daily:false", "once:false"],
+  );
+});
+
+test("past one-off windows free the 30-window limit", async () => {
+  const guest = await makeUser("Лимит окон");
+  await sql`
+    INSERT INTO availability_windows (id, user_id, kind, starts_at, ends_at, blocked)
+    SELECT gen_random_uuid(), ${guest}, 'once', day, day + interval '2 hours', false
+    FROM generate_series(timestamptz '2026-01-01 13:00:00+00', timestamptz '2026-01-30 13:00:00+00', interval '1 day') AS day
+  `;
+  const created = await createWindow(sql, guest, {
+    kind: "once",
+    startsAtLocal: "2026-12-20T18:00",
+    endsAtLocal: "2026-12-20T20:00",
+  });
+  assert.equal(created.kind, "once");
+  const [{ count }] = await sql`SELECT count(*)::int AS count FROM availability_windows WHERE user_id = ${guest}`;
+  assert.equal(count, 1);
 });
 
 test("editing a free window moves its time", async () => {

@@ -10,6 +10,38 @@ function fail(statusCode, code, message) {
   throw new HttpError(statusCode, code, message);
 }
 
+function visibleWeekStart(now) {
+  return parseStudioLocal(`${studioDayKey(now)}T00:00`);
+}
+
+async function dropOnceWindowsBefore(sql, cutoff, userId = null) {
+  if (!cutoff) return;
+  if (userId) {
+    await sql`
+      DELETE FROM availability_windows
+      WHERE user_id = ${userId} AND kind = 'once' AND ends_at <= ${cutoff}
+    `;
+    return;
+  }
+  await sql`
+    DELETE FROM availability_windows
+    WHERE kind = 'once' AND ends_at <= ${cutoff}
+  `;
+}
+
+export async function dropPastOnceWindows(sql, now = new Date(), userId = null) {
+  await dropOnceWindowsBefore(sql, visibleWeekStart(now), userId);
+}
+
+async function ensureWindowRoom(sql, userId, required = true) {
+  const [{ count }] = await sql`SELECT count(*)::int AS count FROM availability_windows WHERE user_id = ${userId}`;
+  if (count < 30) return;
+  await dropOnceWindowsBefore(sql, visibleWeekStart(new Date()), userId);
+  if (!required) return;
+  const [{ count: again }] = await sql`SELECT count(*)::int AS count FROM availability_windows WHERE user_id = ${userId}`;
+  if (again >= 30) fail(400, "VALIDATION", "Не больше 30 окон");
+}
+
 function slotOf(row) {
   return {
     id: row.id,
@@ -585,8 +617,7 @@ async function releaseCoveredOnce(tx, userId, next, ignoreId = null) {
       const startsAt = studioStamp(dayKey, from);
       const endsAt = studioStamp(dayKey, to);
       if (!startsAt || !endsAt) continue;
-      const [{ count }] = await tx`SELECT count(*)::int AS count FROM availability_windows WHERE user_id = ${userId}`;
-      if (count >= 30) fail(400, "VALIDATION", "Не больше 30 окон");
+      await ensureWindowRoom(tx, userId);
       await tx`
         INSERT INTO availability_windows (id, user_id, kind, starts_at, ends_at, blocked, created_at)
         VALUES (${crypto.randomUUID()}, ${userId}, 'once', ${startsAt}, ${endsAt}, false, ${row.created_at})
@@ -895,8 +926,7 @@ async function insertFreeOnce(tx, userId, startMs, endMs, createdAt = null) {
   if (duration < STEP_MS || duration > 15 * 60 * 60 * 1000) {
     fail(400, "VALIDATION", "Длительность окна от 30 минут до 15 часов");
   }
-  const [{ count }] = await tx`SELECT count(*)::int AS count FROM availability_windows WHERE user_id = ${userId}`;
-  if (count >= 30) fail(400, "VALIDATION", "Не больше 30 окон");
+  await ensureWindowRoom(tx, userId);
   const [row] = createdAt
     ? await tx`
         INSERT INTO availability_windows (id, user_id, kind, starts_at, ends_at, blocked, created_at)
@@ -1013,8 +1043,7 @@ async function placeFreeOnce(sql, userId, startsAt, endsAt) {
 async function carveFreeIn(tx, userId, startsAt, endsAt) {
   const windows = await tx`SELECT * FROM availability_windows WHERE user_id = ${userId} FOR UPDATE`;
   if (!resolvedOpen(windows, startsAt, endsAt)) return { ok: true };
-  const [{ count }] = await tx`SELECT count(*)::int AS count FROM availability_windows WHERE user_id = ${userId}`;
-  if (count >= 30) fail(400, "VALIDATION", "Не больше 30 окон");
+  await ensureWindowRoom(tx, userId);
   const [created] = await tx`
     INSERT INTO availability_windows (id, user_id, kind, starts_at, ends_at, blocked, created_at)
     VALUES (${crypto.randomUUID()}, ${userId}, 'once', ${startsAt}, ${endsAt}, true, clock_timestamp())
@@ -1032,8 +1061,7 @@ export async function createWindow(sql, userId, body) {
   const kind = body?.kind;
   const known = new Set(["once", "weekly", "daily", "weekdays", "weekends", "interval"]);
   if (!known.has(kind)) fail(400, "VALIDATION", "Укажите, как повторяется окно");
-  const [{ count }] = await sql`SELECT count(*)::int AS count FROM availability_windows WHERE user_id = ${userId}`;
-  if (count >= 30 && (body?.blocked === true || kind !== "once")) fail(400, "VALIDATION", "Не больше 30 окон");
+  await ensureWindowRoom(sql, userId, body?.blocked === true || kind !== "once");
   const blocked = body?.blocked === true;
   if (kind === "once") {
     const startsAt = parseStudioLocal(body.startsAtLocal);
