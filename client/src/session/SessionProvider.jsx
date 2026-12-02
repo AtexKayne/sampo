@@ -1,19 +1,29 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { refreshSession } from "../api/client.js";
+import { forgetLastUser, readLastUser, rememberLastUser } from "../offline/store.js";
 
 const SessionContext = createContext(null);
 
+function applyUser(user, offline) {
+  if (user) rememberLastUser(user);
+  else forgetLastUser();
+  return { status: "ready", user, offline: Boolean(offline) };
+}
+
 export function SessionProvider({ children }) {
-  const [state, setState] = useState({ status: "loading", user: null });
+  const [state, setState] = useState({ status: "loading", user: null, offline: false });
 
   useEffect(() => {
     let active = true;
     refreshSession()
       .then((user) => {
-        if (active) setState({ status: "ready", user });
+        if (active) setState(applyUser(user, false));
       })
       .catch(() => {
-        if (active) setState({ status: "error", user: null });
+        if (!active) return;
+        const cached = readLastUser();
+        if (cached) setState(applyUser(cached, true));
+        else setState({ status: "error", user: null, offline: true });
       });
     return () => {
       active = false;
@@ -24,15 +34,17 @@ export function SessionProvider({ children }) {
     () => ({
       ...state,
       setUser(user) {
-        setState({ status: "ready", user });
+        setState(applyUser(user, false));
       },
       async retry() {
-        setState({ status: "loading", user: null });
+        setState({ status: "loading", user: null, offline: false });
         try {
           const user = await refreshSession();
-          setState({ status: "ready", user });
+          setState(applyUser(user, false));
         } catch {
-          setState({ status: "error", user: null });
+          const cached = readLastUser();
+          if (cached) setState(applyUser(cached, true));
+          else setState({ status: "error", user: null, offline: true });
         }
       },
     }),

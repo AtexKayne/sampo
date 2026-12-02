@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, logout } from "../api/client.js";
+import { readSlots, rememberSlots } from "../offline/store.js";
 import { FloatField } from "../components/FloatField.jsx";
 import { Sheet } from "../components/Sheet.jsx";
 import { Shell } from "../components/Shell.jsx";
@@ -105,16 +106,33 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
   const rangeEnd = addStudioDays(anchor, 7);
   const visibleDays = wide ? days : [days[pickedDay] ?? days[0]];
   const canCreate = session.user?.appRole === "admin";
+  const rangeFrom = anchor.toISOString();
+  const rangeTo = rangeEnd.toISOString();
+  const viewerId = session.user?.id;
+  const cachedSlots = viewerId ? readSlots(viewerId, rangeFrom, rangeTo) : null;
   const slotsQuery = useQuery({
-    queryKey: ["slots", anchor.toISOString(), rangeEnd.toISOString()],
-    queryFn: () =>
-      api(`/api/slots?from=${encodeURIComponent(anchor.toISOString())}&to=${encodeURIComponent(rangeEnd.toISOString())}`),
-    enabled: session.status === "ready" && Boolean(session.user),
+    queryKey: ["slots", viewerId, rangeFrom, rangeTo],
+    queryFn: async () => {
+      try {
+        const data = await api(`/api/slots?from=${encodeURIComponent(rangeFrom)}&to=${encodeURIComponent(rangeTo)}`);
+        rememberSlots(viewerId, rangeFrom, rangeTo, data);
+        return data;
+      } catch (error) {
+        const cached = readSlots(viewerId, rangeFrom, rangeTo);
+        if (error.code === "NETWORK" && cached) return cached;
+        throw error;
+      }
+    },
+    enabled: session.status === "ready" && Boolean(viewerId),
+    networkMode: "always",
+    placeholderData: cachedSlots ?? undefined,
   });
+  const offlineView = Boolean(!slotsQuery.isFetching && (session.offline || slotsQuery.data?.offline));
   const windowsQuery = useQuery({
     queryKey: ["windows"],
     queryFn: () => api("/api/me/windows"),
     enabled: session.status === "ready" && session.user?.appRole !== "admin",
+    networkMode: "always",
   });
   const showPropose = Boolean(session.user) && session.user.appRole !== "admin" && !adminOnly && !availabilityOnly;
 
@@ -542,6 +560,9 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
           </div>
         ) : null}
       </div>
+      {offlineView ? (
+        <p className={styles.offlineNote}>Нет сети. Показаны слоты, сохранённые на этом устройстве.</p>
+      ) : null}
       <div className={styles.gridBar}>
         {slotsQuery.isSuccess && markingAvailability ? (
           <div className={styles.legend}>

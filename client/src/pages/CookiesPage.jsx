@@ -80,6 +80,12 @@ export function CookiesPage() {
               <code className={styles.code}>sampo.calendar-view</code> — сетка или список в календаре.
             </li>
             <li>
+              <code className={styles.code}>sampo.last-user</code> — кто был в аккаунте, чтобы открыть календарь без сети.
+            </li>
+            <li>
+              <code className={styles.code}>sampo.offline-slots</code> — слоты последней открытой недели для показа офлайн.
+            </li>
+            <li>
               <code className={styles.code}>sampo-announced-notices</code> — какие уведомления колокольчика уже показаны.
             </li>
             <li>
