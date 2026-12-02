@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from "react-route
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DANCE_LEVELS } from "../../../shared/dance-levels.js";
 import { api, logout } from "../api/client.js";
+import { OfflineBanner, OfflineScreen } from "../offline/OfflineBanner.jsx";
 import { disablePhonePush, enablePhonePush, iosNeedsHomeScreen, preparePush, readPhonePush } from "../notifications/push.js";
 import { AchievementIcon } from "../components/AchievementIcon.jsx";
 import { FloatField } from "../components/FloatField.jsx";
@@ -25,14 +26,7 @@ export function ProfilePage() {
 
   if (session.status === "loading") return <p className={styles.status}>Загрузка</p>;
   if (session.status === "error") {
-    return (
-      <main className={styles.fallback}>
-        <p className={styles.error}>Нет сети</p>
-        <button className={styles.button} type="button" onClick={session.retry}>
-          Повторить
-        </button>
-      </main>
-    );
+    return <OfflineScreen onRetry={session.retry} />;
   }
   if (!session.user) return <Navigate to="/login" replace />;
 
@@ -44,6 +38,14 @@ export function ProfilePage() {
     } catch {
       setPendingLogout(false);
     }
+  }
+
+  if (session.offline) {
+    return (
+      <Shell user={session.user} onLogout={onLogout} pending={pendingLogout}>
+        <OfflineBanner>Профиль и список пользователей сейчас недоступны. Подключитесь к сети, чтобы смотреть и менять данные.</OfflineBanner>
+      </Shell>
+    );
   }
 
   if (session.user.appRole === "admin") {
@@ -86,14 +88,7 @@ export function AdminUserPage() {
 
   if (session.status === "loading") return <p className={styles.status}>Загрузка</p>;
   if (session.status === "error") {
-    return (
-      <main className={styles.fallback}>
-        <p className={styles.error}>Нет сети</p>
-        <button className={styles.button} type="button" onClick={session.retry}>
-          Повторить
-        </button>
-      </main>
-    );
+    return <OfflineScreen onRetry={session.retry} />;
   }
   if (!session.user) return <Navigate to="/login" replace />;
   if (session.user.appRole !== "admin" || id === session.user.id) return <Navigate to="/calendar" replace />;
@@ -106,6 +101,14 @@ export function AdminUserPage() {
     } catch {
       setPendingLogout(false);
     }
+  }
+
+  if (session.offline) {
+    return (
+      <Shell user={session.user} onLogout={onLogout} pending={pendingLogout}>
+        <OfflineBanner>Профиль сейчас недоступен. Подключитесь к сети, чтобы смотреть и менять данные.</OfflineBanner>
+      </Shell>
+    );
   }
 
   return (

@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, logout } from "../api/client.js";
+import { OfflineBanner } from "../offline/OfflineBanner.jsx";
+import { readSlot } from "../offline/store.js";
 import { FloatField } from "../components/FloatField.jsx";
 import { RequestStatus } from "../components/RequestStatus.jsx";
 import { Sheet } from "../components/Sheet.jsx";
@@ -27,8 +29,17 @@ export function SlotPanel({ id, onClose }) {
   const [error, setError] = useState("");
   const slotQuery = useQuery({
     queryKey: ["slot", id],
-    queryFn: () => api(`/api/slots/${id}`),
+    queryFn: async () => {
+      try {
+        return await api(`/api/slots/${id}`);
+      } catch (error) {
+        const cached = session.user?.id ? readSlot(session.user.id, id) : null;
+        if (error.code === "NETWORK" && cached) return cached;
+        throw error;
+      }
+    },
     enabled: session.status === "ready" && Boolean(session.user),
+    networkMode: "always",
   });
   const freeQuery = useQuery({
     queryKey: ["free", id],
@@ -84,14 +95,15 @@ export function SlotPanel({ id, onClose }) {
   const pairAssigned = Boolean(slot?.myPair);
   const freePeople = freeQuery.data?.users ?? [];
   const nobodyToInvite = compact && open && !pairAssigned && freeQuery.isSuccess && freePeople.length === 0;
-  const showActions = dancer && (
+  const canWrite = dancer && !session.offline;
+  const showActions = canWrite && (
     Boolean(error)
     || (open && !slot?.myAttendance)
     || (slot?.myAttendance && !pairAssigned && !started)
     || (slot?.myAttendance && started)
   );
   const requestItems = requests.map((item) => {
-    const actions = (
+    const actions = canWrite ? (
       <>
         {item.direction === "incoming" && item.status === "pending" ? (
           compact ? (
@@ -126,7 +138,7 @@ export function SlotPanel({ id, onClose }) {
           </button>
         ) : null}
       </>
-    );
+    ) : null;
     if (compact) {
       return (
         <li className={styles.person} key={item.id}>
@@ -153,12 +165,12 @@ export function SlotPanel({ id, onClose }) {
             </Link>
             <p className={styles.requestWhen}>{item.direction === "incoming" ? "Приглашение вам" : "Вы пригласили"}</p>
           </div>
-          {item.direction === "outgoing" && item.status === "pending" ? (
+          {canWrite && item.direction === "outgoing" && item.status === "pending" ? (
             <button className={`${styles.button} ${styles.requestAside}`} type="button" disabled={run.isPending} onClick={() => run.mutate({ path: `/api/requests/${item.id}/cancel`, method: "POST" })}>
               Отозвать
             </button>
           ) : null}
-          {item.direction === "incoming" && item.status === "pending" ? (
+          {canWrite && item.direction === "incoming" && item.status === "pending" ? (
             <div className={styles.requestAside}>
               <button className={styles.primary} type="button" disabled={run.isPending} onClick={() => run.mutate({ path: `/api/requests/${item.id}/accept`, method: "POST" })}>
                 Принять
@@ -196,7 +208,7 @@ export function SlotPanel({ id, onClose }) {
       onInvite={(userId) => run.mutateAsync({ path: `/api/slots/${id}/requests`, method: "POST", body: { toUserId: userId } })}
     />
   );
-  const inviteSection = dancer && slot && open && !(compact && slot.myPair) && !nobodyToInvite ? (
+  const inviteSection = canWrite && slot && open && !(compact && slot.myPair) && !nobodyToInvite ? (
     <section className={compact ? styles.section : styles.inbox}>
       <h2 className={compact ? styles.lead : styles.slotSectionTitle}>Можно пригласить</h2>
       {compact ? (
@@ -241,7 +253,16 @@ export function SlotPanel({ id, onClose }) {
   return (
     <div className={styles.panel}>
       {slotQuery.isLoading ? <p className={styles.status}>Загрузка</p> : null}
-      {slotQuery.isError ? <p className={styles.error}>{slotQuery.error.message}</p> : null}
+      {slotQuery.isError ? (
+        slotQuery.error.code === "NETWORK" ? (
+          <OfflineBanner>Этот слот не сохранён на устройстве. Подключитесь к сети, чтобы открыть его полностью.</OfflineBanner>
+        ) : (
+          <p className={styles.error}>{slotQuery.error.message}</p>
+        )
+      ) : null}
+      {slot && session.offline ? (
+        <OfflineBanner>Слот можно просмотреть. Запись, приглашения и ответы на запросы появятся, когда будет сеть.</OfflineBanner>
+      ) : null}
       {slot ? (
         <article className={[styles.panel, onClose ? styles.slotDialog : ""].filter(Boolean).join(" ")}>
           <div className={styles.cluster}>

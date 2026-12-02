@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Navigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, logout } from "../api/client.js";
+import { OfflineBanner, OfflineScreen } from "../offline/OfflineBanner.jsx";
 import { FloatField } from "../components/FloatField.jsx";
 import { Shell } from "../components/Shell.jsx";
 import { useSession } from "../session/SessionProvider.jsx";
@@ -21,14 +22,7 @@ export function AdminSettingsPage() {
 
   if (session.status === "loading") return <p className={styles.status}>Загрузка</p>;
   if (session.status === "error") {
-    return (
-      <main className={styles.fallback}>
-        <p className={styles.error}>Нет сети</p>
-        <button className={styles.button} type="button" onClick={session.retry}>
-          Повторить
-        </button>
-      </main>
-    );
+    return <OfflineScreen onRetry={session.retry} />;
   }
   if (!session.user) return <Navigate to="/login" replace />;
   if (session.user.appRole !== "admin") return <Navigate to="/calendar" replace />;
@@ -41,6 +35,14 @@ export function AdminSettingsPage() {
     } catch {
       setPendingLogout(false);
     }
+  }
+
+  if (session.offline) {
+    return (
+      <Shell user={session.user} onLogout={onLogout} pending={pendingLogout}>
+        <OfflineBanner>Настройки студии сейчас недоступны. Подключитесь к сети, чтобы смотреть и менять их.</OfflineBanner>
+      </Shell>
+    );
   }
 
   return (

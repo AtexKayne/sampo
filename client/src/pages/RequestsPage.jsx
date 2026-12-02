@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, logout } from "../api/client.js";
+import { OfflineBanner } from "../offline/OfflineBanner.jsx";
+import { loadRequestBox } from "../offline/requests.js";
+import { readRequestBox } from "../offline/store.js";
 import { FloatField } from "../components/FloatField.jsx";
 import { RequestStatus } from "../components/RequestStatus.jsx";
 import { Sheet } from "../components/Sheet.jsx";
@@ -21,15 +24,20 @@ export function RequestsPage() {
   const [pendingLogout, setPendingLogout] = useState(false);
   const [error, setError] = useState("");
   const ready = session.status === "ready" && Boolean(session.user);
+  const userId = session.user?.id;
   const incomingQuery = useQuery({
     queryKey: ["requests", "incoming"],
-    queryFn: () => api("/api/requests?box=incoming"),
+    queryFn: () => loadRequestBox(userId, "incoming"),
     enabled: ready,
+    networkMode: "always",
+    placeholderData: userId ? (readRequestBox(userId, "incoming") ?? undefined) : undefined,
   });
   const outgoingQuery = useQuery({
     queryKey: ["requests", "outgoing"],
-    queryFn: () => api("/api/requests?box=outgoing"),
+    queryFn: () => loadRequestBox(userId, "outgoing"),
     enabled: ready,
+    networkMode: "always",
+    placeholderData: userId ? (readRequestBox(userId, "outgoing") ?? undefined) : undefined,
   });
   const requestsQuery = box === "incoming" ? incomingQuery : outgoingQuery;
   const run = useMutation({
@@ -61,11 +69,16 @@ export function RequestsPage() {
   const outgoing = visibleRequests(outgoingQuery.data);
   const requests = box === "incoming" ? incoming : outgoing;
   const incomingPending = incoming.filter((item) => item.status === "pending").length;
+  const offlineView = Boolean(session.offline || incomingQuery.data?.offline || outgoingQuery.data?.offline);
 
   return (
     <Shell user={session.user} onLogout={onLogout} pending={pendingLogout}>
       <h1 className={styles.title}>Запросы</h1>
-      <p className={styles.inboxLead}>Приглашения в пару: входящие вам и те, что отправили вы.</p>
+      {offlineView ? (
+        <OfflineBanner>Показаны запросы, которые уже открывали на этом устройстве. Принять, отказать или отозвать сейчас нельзя.</OfflineBanner>
+      ) : (
+        <p className={styles.inboxLead}>Приглашения в пару: входящие вам и те, что отправили вы.</p>
+      )}
       <div className={styles.profile}>
         <div className={styles.inboxSwitch} role="tablist" aria-label="Запросы">
           <button className={box === "incoming" ? styles.inboxTabOn : styles.inboxTab} type="button" role="tab" aria-selected={box === "incoming"} onClick={() => setBox("incoming")}>
@@ -80,6 +93,13 @@ export function RequestsPage() {
         <section className={styles.inbox} aria-label={box === "incoming" ? "Входящие" : "Исходящие"}>
           {error ? <p className={styles.error}>{error}</p> : null}
           {requestsQuery.isLoading ? <p className={styles.groupHint}>Загрузка</p> : null}
+          {requestsQuery.isError && requests.length === 0 && !offlineView ? (
+            requestsQuery.error.code === "NETWORK" ? (
+              <OfflineBanner>На этом устройстве ещё нет сохранённых запросов. Подключитесь к сети, чтобы загрузить ящик.</OfflineBanner>
+            ) : (
+              <p className={styles.error}>{requestsQuery.error.message}</p>
+            )
+          ) : null}
           {requestsQuery.isSuccess && requests.length === 0 ? (
             <div className={styles.requestEmpty}>
               <svg className={styles.requestEmptyIcon} viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
@@ -128,6 +148,7 @@ export function RequestsPage() {
 }
 
 export function RequestActions({ item, pending, onRun, aside = false }) {
+  const session = useSession();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [localError, setLocalError] = useState("");
@@ -155,6 +176,7 @@ export function RequestActions({ item, pending, onRun, aside = false }) {
   }
 
   const withdraw = item.status === "pending" && item.direction !== "incoming";
+  if (session.offline) return null;
   const cancelDialog = open ? (
     <Sheet
       onClose={() => {

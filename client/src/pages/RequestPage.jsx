@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, logout } from "../api/client.js";
+import { OfflineBanner } from "../offline/OfflineBanner.jsx";
+import { loadRequest } from "../offline/requests.js";
 import { RequestStatus } from "../components/RequestStatus.jsx";
 import { Shell } from "../components/Shell.jsx";
 import { useSession } from "../session/SessionProvider.jsx";
@@ -15,10 +17,12 @@ export function RequestPage() {
   const queryClient = useQueryClient();
   const [pendingLogout, setPendingLogout] = useState(false);
   const [error, setError] = useState("");
+  const userId = session.user?.id;
   const requestQuery = useQuery({
     queryKey: ["request", id],
-    queryFn: () => api(`/api/requests/${id}`),
+    queryFn: () => loadRequest(userId, id),
     enabled: session.status === "ready" && Boolean(session.user),
+    networkMode: "always",
   });
   const run = useMutation({
     mutationFn: ({ path, body }) => api(path, { method: "POST", body }),
@@ -52,7 +56,13 @@ export function RequestPage() {
         К запросам
       </Link>
       {requestQuery.isLoading ? <p className={styles.status}>Загрузка</p> : null}
-      {requestQuery.isError ? <p className={styles.error}>{requestQuery.error.message}</p> : null}
+      {requestQuery.isError ? (
+        requestQuery.error.code === "NETWORK" ? (
+          <OfflineBanner>Этого запроса нет в сохранённых. Подключитесь к сети, чтобы открыть его.</OfflineBanner>
+        ) : (
+          <p className={styles.error}>{requestQuery.error.message}</p>
+        )
+      ) : null}
       {item ? (
         <article className={styles.profile}>
           <header className={styles.requestMain}>
@@ -70,6 +80,9 @@ export function RequestPage() {
             </div>
           </header>
           {error ? <p className={styles.error}>{error}</p> : null}
+          {session.offline || item.offline ? (
+            <OfflineBanner>Запрос можно только просмотреть. Ответ и отмена появятся, когда будет сеть.</OfflineBanner>
+          ) : null}
           <div className={styles.row}>
             <RequestActions item={item} pending={run.isPending} onRun={(path, body) => run.mutateAsync({ path, body })} />
             <Link className={styles.button} to={`/slots/${item.slotId}`}>

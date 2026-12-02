@@ -3,7 +3,8 @@ import { createPortal } from "react-dom";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, logout } from "../api/client.js";
-import { readSlots, rememberSlots } from "../offline/store.js";
+import { OfflineBanner, OfflineScreen } from "../offline/OfflineBanner.jsx";
+import { readSlots, readWindows, rememberSlots, rememberWindows } from "../offline/store.js";
 import { FloatField } from "../components/FloatField.jsx";
 import { Sheet } from "../components/Sheet.jsx";
 import { Shell } from "../components/Shell.jsx";
@@ -128,13 +129,26 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
     placeholderData: cachedSlots ?? undefined,
   });
   const offlineView = Boolean(!slotsQuery.isFetching && (session.offline || slotsQuery.data?.offline));
+  const cachedWindows = viewerId ? readWindows(viewerId) : null;
   const windowsQuery = useQuery({
     queryKey: ["windows"],
-    queryFn: () => api("/api/me/windows"),
+    queryFn: async () => {
+      try {
+        const data = await api("/api/me/windows");
+        rememberWindows(viewerId, data);
+        return data;
+      } catch (error) {
+        const cached = readWindows(viewerId);
+        if (error.code === "NETWORK" && cached) return cached;
+        throw error;
+      }
+    },
     enabled: session.status === "ready" && session.user?.appRole !== "admin",
     networkMode: "always",
+    placeholderData: cachedWindows ?? undefined,
   });
-  const showPropose = Boolean(session.user) && session.user.appRole !== "admin" && !adminOnly && !availabilityOnly;
+  const showPropose =
+    Boolean(session.user) && session.user.appRole !== "admin" && !adminOnly && !availabilityOnly && !offlineView;
 
   useEffect(() => {
     if (!showPropose) return undefined;
@@ -352,14 +366,7 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
 
   if (session.status === "loading") return <p className={styles.status}>Загрузка</p>;
   if (session.status === "error") {
-    return (
-      <main className={styles.fallback}>
-        <p className={styles.error}>Нет сети</p>
-        <button className={styles.button} type="button" onClick={session.retry}>
-          Повторить
-        </button>
-      </main>
-    );
+    return <OfflineScreen onRetry={session.retry} />;
   }
   if (!session.user) return <Navigate to="/login" replace />;
   if (adminOnly && session.user.appRole !== "admin") return <Navigate to="/calendar" replace />;
@@ -498,9 +505,10 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
     .sort((left, right) => new Date(left.startsAt) - new Date(right.startsAt));
   const showAgenda = !wide && agenda;
   const dancer = session.user.appRole !== "admin";
-  const canPropose = dancer && !adminOnly && !availabilityOnly;
+  const canPropose = dancer && !adminOnly && !availabilityOnly && !offlineView;
   const proposing = canPropose && purpose === "propose";
-  const markingAvailability = dancer && !adminOnly && !proposing;
+  const showAvailability = dancer && !adminOnly && !proposing;
+  const markingAvailability = showAvailability && !offlineView;
   const selectionBusy = Boolean(selection?.insideFree);
   const freeLimits = {
     maxMinutes: 15 * 60,
@@ -561,7 +569,7 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
         ) : null}
       </div>
       {offlineView ? (
-        <p className={styles.offlineNote}>Нет сети. Показаны слоты, сохранённые на этом устройстве.</p>
+        <OfflineBanner>Показаны слоты, которые уже открывали на этом устройстве. Отметить свободу, записаться и пригласить пару сейчас нельзя.</OfflineBanner>
       ) : null}
       <div className={styles.gridBar}>
         {slotsQuery.isSuccess && markingAvailability ? (
@@ -647,14 +655,18 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
       {slotsQuery.isLoading && showAgenda ? <p className={styles.status}>Загрузка</p> : null}
       {slotsQuery.isError ? (
         <div className={styles.fallback}>
-          <p className={styles.error}>{slotsQuery.error.message}</p>
+          {slotsQuery.error.code === "NETWORK" ? (
+            <OfflineBanner>За эту неделю на устройстве нет сохранённых слотов. Подключитесь к сети, чтобы загрузить календарь.</OfflineBanner>
+          ) : (
+            <p className={styles.error}>{slotsQuery.error.message}</p>
+          )}
           <button className={styles.button} type="button" onClick={() => slotsQuery.refetch()}>
             Повторить
           </button>
         </div>
       ) : null}
       {slotsQuery.isSuccess && showAgenda ? (
-        <SlotAgenda slots={upcomingSlots} markingAvailability={markingAvailability} freeBlocks={freeBlocks} onOpen={openEdit} />
+        <SlotAgenda slots={upcomingSlots} markingAvailability={showAvailability} freeBlocks={freeBlocks} onOpen={openEdit} />
       ) : null}
       {!showAgenda && !slotsQuery.isError ? (
         <>
@@ -665,20 +677,24 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
             busyBlocks={busyBlocks}
             selection={selection}
             selectionLimits={markingAvailability ? freeLimits : undefined}
-            interactive={markingAvailability || canCreate || proposing}
+            interactive={markingAvailability || (canCreate && !offlineView) || proposing}
             selectInsideFree={markingAvailability}
-            showAvailability={markingAvailability}
+            showAvailability={showAvailability}
             now={now}
             onSelect={onSelect}
             onOpenSlot={openEdit}
             openPastSlots={canCreate}
-            onOpenWindow={(item) => {
-              setSelection(null);
-              setFormError("");
-              setWindowError("");
-              setWindowDelete(false);
-              setWindowEdit(item);
-            }}
+            onOpenWindow={
+              offlineView
+                ? undefined
+                : (item) => {
+                    setSelection(null);
+                    setFormError("");
+                    setWindowError("");
+                    setWindowDelete(false);
+                    setWindowEdit(item);
+                  }
+            }
           />
         </>
       ) : null}

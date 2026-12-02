@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, switchAccount } from "../api/client.js";
+import { switchAccount } from "../api/client.js";
+import { loadRequestBox } from "../offline/requests.js";
+import { readRequestBox } from "../offline/store.js";
 import { useSession } from "../session/SessionProvider.jsx";
 import { useNotifications } from "../notifications/NotificationsProvider.jsx";
 import { SiteFooter } from "./SiteFooter.jsx";
@@ -25,12 +27,14 @@ export function Shell({ user, onLogout, pending, fill = false, wide = false, chi
     };
   }, [user]);
   const incoming = useQuery({
-    queryKey: ["requests", "incoming", "pending"],
-    queryFn: () => api("/api/requests?box=incoming&status=pending"),
+    queryKey: ["requests", "incoming"],
+    queryFn: () => loadRequestBox(user.id, "incoming"),
     enabled: Boolean(user) && user.appRole !== "admin",
+    networkMode: "always",
+    placeholderData: user?.id ? (readRequestBox(user.id, "incoming") ?? undefined) : undefined,
   });
-  const incomingCount = incoming.data?.requests?.length ?? 0;
-  const accountSwitch = user?.accountSwitch;
+  const incomingCount = (incoming.data?.requests ?? []).filter((item) => item.status === "pending").length;
+  const accountSwitch = user?.accountSwitch && !session.offline;
 
   async function onSwitch() {
     setSwitchError("");

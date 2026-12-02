@@ -1,0 +1,54 @@
+.screen {
+  box-sizing: border-box;
+  width: min(640px, calc(100% - 32px));
+  margin: 40px auto 0;
+}
+
+.retry {
+  margin-top: 16px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.note {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 100%;
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1.5px solid var(--warn);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 10%, var(--surface));
+  color: var(--ink);
+  box-sizing: border-box;
+}
+
+.icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+
+.copy {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.text {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}

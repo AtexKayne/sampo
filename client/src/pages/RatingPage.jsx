@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, logout } from "../api/client.js";
+import { OfflineBanner, OfflineScreen } from "../offline/OfflineBanner.jsx";
 import { Achievements } from "../components/Achievements.jsx";
 import { Shell } from "../components/Shell.jsx";
 import { useSession } from "../session/SessionProvider.jsx";
@@ -60,14 +61,7 @@ export function RatingPage() {
 
   if (session.status === "loading") return <p className={styles.status}>Загрузка</p>;
   if (session.status === "error") {
-    return (
-      <main className={styles.fallback}>
-        <p className={styles.error}>Нет сети</p>
-        <button className={styles.button} type="button" onClick={session.retry}>
-          Повторить
-        </button>
-      </main>
-    );
+    return <OfflineScreen onRetry={session.retry} />;
   }
   if (!session.user) return <Navigate to="/login" replace />;
   if (session.user.appRole === "admin") return <Navigate to="/calendar" replace />;
@@ -92,7 +86,13 @@ export function RatingPage() {
       <h1 className={styles.title}>Рейтинг</h1>
       <div className={styles.profile}>
         {rating.isLoading ? <p className={styles.status}>Загрузка</p> : null}
-        {rating.isError ? <p className={styles.error}>{rating.error.message}</p> : null}
+        {rating.isError ? (
+          rating.error.code === "NETWORK" || session.offline ? (
+            <OfflineBanner>Рейтинг не сохранён на устройстве. Подключитесь к сети, чтобы открыть таблицу.</OfflineBanner>
+          ) : (
+            <p className={styles.error}>{rating.error.message}</p>
+          )
+        ) : null}
         {visits ? (
           <section className={styles.visits} aria-labelledby="rating-visits-title">
             <h2 className={styles.groupTitle} id="rating-visits-title">Сампо</h2>

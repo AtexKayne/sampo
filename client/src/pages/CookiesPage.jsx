@@ -86,6 +86,12 @@ export function CookiesPage() {
               <code className={styles.code}>sampo.offline-slots</code> — слоты последней открытой недели для показа офлайн.
             </li>
             <li>
+              <code className={styles.code}>sampo.offline-requests</code> — входящие и исходящие запросы для просмотра офлайн.
+            </li>
+            <li>
+              <code className={styles.code}>sampo.offline-windows</code> — отмеченные окна свободы для показа в календаре офлайн.
+            </li>
+            <li>
               <code className={styles.code}>sampo-announced-notices</code> — какие уведомления колокольчика уже показаны.
             </li>
             <li>
