@@ -2,7 +2,7 @@
 
 Сампо ставится на один сервер Ubuntu или Debian. Nginx отдаёт собранный клиент и проксирует `/api` на Node.js, который слушает только `127.0.0.1:3000`. PostgreSQL стоит на той же машине. Миграции применяются при старте процесса.
 
-После пуша в ветку `main` GitHub Actions заходит на сервер по SSH. Сервер сам забирает `origin/main`, собирает клиент и перезапускает службу.
+После пуша в ветку `main` GitHub Actions запускает на сервере `deploy/pull.sh` через self-hosted runner. Сервер сам забирает `origin/main`, собирает клиент и перезапускает службу. Runner нужен, когда сервер в домашней сети и до него нельзя достучаться SSH из интернета.
 
 Доступ по SSH — в локальном `docs/server.local.md`. Этого файла нет в git. Файл `server/.env` деплой не перезаписывает.
 
@@ -39,22 +39,9 @@ bash /opt/sampo/deploy/install.sh \
 - служба: `systemctl status sampo`
 - сайт: `/etc/nginx/sites-available/sampo`
 
-В конце скрипт печатает два ключа.
+В конце скрипт печатает публичный ключ сервера. Добавьте его в GitHub → Settings → Deploy keys без права записи. Им сервер забирает код. Временный `/root/.ssh/github_bootstrap` после этого можно убрать из Deploy keys.
 
-1. Публичный ключ сервера — второй deploy key в GitHub, тоже без права записи. Им сервер забирает код. Временный `/root/.ssh/github_bootstrap` после этого можно убрать из Deploy keys.
-2. Приватный ключ `/root/sampo-actions.key` — секрет GitHub Actions. Его нельзя коммитить.
-
-## Секреты GitHub
-
-В репозитории: Settings → Secrets and variables → Actions.
-
-| Секрет | Значение |
-| --- | --- |
-| `DEPLOY_HOST` | IP сервера |
-| `DEPLOY_USER` | `sampo` |
-| `DEPLOY_SSH_KEY` | весь файл `/root/sampo-actions.key`, включая строки BEGIN и END |
-
-После сохранения секрета удалите `/root/sampo-actions.key` с сервера. Если файл уже удалён, а секрет потерян, сотрите в `/home/sampo/.ssh/authorized_keys` строку с пометкой `github-actions` и запустите `install.sh` ещё раз: он выпустит новую пару.
+На сервере поставьте GitHub Actions runner от пользователя `sampo` с меткой `sampo` и включите его в systemd. Workflow `.github/workflows/deploy.yml` выполняется на этом runner и вызывает `deploy/pull.sh`. Секреты `DEPLOY_HOST`, `DEPLOY_USER` и `DEPLOY_SSH_KEY` для домашней машины не нужны.
 
 ## Что происходит при пуше
 
@@ -67,7 +54,7 @@ Workflow `.github/workflows/deploy.yml` запускается на пуш в `m
 
 Файл `server/.env` и база при этом не трогаются. Правки, сделанные прямо на сервере в отслеживаемых файлах, затрутся следующим пушем.
 
-Первый пуш, если сервер ещё не установлен или секреты не заданы, завершится ошибкой. После установки откройте Actions и перезапустите Deploy.
+Первый пуш, если сервер ещё не установлен или runner не в статусе Idle, завершится ошибкой. После установки откройте Actions и перезапустите Deploy.
 
 ## Проверка и логи
 
