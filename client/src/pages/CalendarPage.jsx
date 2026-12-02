@@ -126,7 +126,7 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
     },
     enabled: session.status === "ready" && Boolean(viewerId),
     networkMode: "always",
-    placeholderData: cachedSlots ?? undefined,
+    placeholderData: () => cachedSlots ?? undefined,
   });
   const offlineView = Boolean(!slotsQuery.isFetching && (session.offline || slotsQuery.data?.offline));
   const cachedWindows = viewerId ? readWindows(viewerId) : null;
@@ -145,7 +145,7 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
     },
     enabled: session.status === "ready" && session.user?.appRole !== "admin",
     networkMode: "always",
-    placeholderData: cachedWindows ?? undefined,
+    placeholderData: () => cachedWindows ?? undefined,
   });
   const showPropose =
     Boolean(session.user) && session.user.appRole !== "admin" && !adminOnly && !availabilityOnly && !offlineView;

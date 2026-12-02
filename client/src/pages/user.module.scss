@@ -177,6 +177,14 @@
   border-bottom: 1px solid var(--line);
 }
 
+.dialogShellPlain {
+  border-bottom: 0;
+}
+
+.dialogShellPlain .dialogNotes {
+  padding-bottom: 0;
+}
+
 .dialogHead {
   display: flex;
   align-items: stretch;
@@ -202,30 +210,6 @@
   font-size: 22px;
   font-weight: 600;
   line-height: 1.2;
-}
-
-.dialogLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .dialogLink:hover span {
-    text-decoration: underline;
-  }
-}
-
-.dialogLinkIcon {
-  flex: none;
-  color: var(--accent);
-}
-
-.dialogTitlePlain {
-  display: none;
 }
 
 .dialogNotes {
@@ -283,14 +267,6 @@ button.help:active:not(:disabled) {
   .dialogTitle {
     justify-content: center;
     text-align: center;
-  }
-
-  .dialogLink {
-    display: none;
-  }
-
-  .dialogTitlePlain {
-    display: inline;
   }
 
   .dialogNotes,

@@ -1,4 +1,4 @@
-const SHELL_CACHE = "sampo-shell-v3";
+const SHELL_CACHE = "sampo-shell-v4";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -22,12 +22,13 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api")) return;
+  if (url.pathname === "/ws" || url.pathname.includes("hot-update")) return;
   if (event.request.mode === "navigate") {
     event.respondWith(networkThenShell(event.request));
     return;
   }
   if (isShellAsset(url.pathname)) {
-    event.respondWith(cacheFirst(event.request));
+    event.respondWith(networkThenCache(event.request));
   }
 });
 
@@ -47,22 +48,26 @@ async function networkThenShell(request) {
     if (response.ok) {
       const cache = await caches.open(SHELL_CACHE);
       cache.put("/", response.clone());
+      return response;
     }
-    return response;
   } catch {
-    return (await caches.match("/")) || (await caches.match(request)) || Response.error();
+    // Нет сети — оболочка из кэша.
   }
+  return (await caches.match("/")) || (await caches.match(request)) || Response.error();
 }
 
-async function cacheFirst(request) {
-  const cached = await caches.match(request);
-  if (cached) return cached;
-  const response = await fetch(request);
-  if (response.ok) {
-    const cache = await caches.open(SHELL_CACHE);
-    cache.put(request, response.clone());
+async function networkThenCache(request) {
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      const cache = await caches.open(SHELL_CACHE);
+      cache.put(request, response.clone());
+      return response;
+    }
+  } catch {
+    // Нет сети — скрипты и стили из кэша.
   }
-  return response;
+  return (await caches.match(request)) || Response.error();
 }
 
 self.addEventListener("push", (event) => {

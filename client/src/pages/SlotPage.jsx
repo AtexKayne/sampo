@@ -45,9 +45,10 @@ export function SlotPanel({ id, onClose }) {
     queryKey: ["free", id],
     queryFn: () => api(`/api/slots/${id}/free`),
     enabled: session.status === "ready"
+      && Boolean(onClose)
       && session.user?.appRole !== "admin"
       && slotQuery.isSuccess
-      && !(onClose && slotQuery.data?.myPair),
+      && !slotQuery.data?.myPair,
   });
 
   const run = useMutation({
@@ -95,7 +96,7 @@ export function SlotPanel({ id, onClose }) {
   const pairAssigned = Boolean(slot?.myPair);
   const freePeople = freeQuery.data?.users ?? [];
   const nobodyToInvite = compact && open && !pairAssigned && freeQuery.isSuccess && freePeople.length === 0;
-  const canWrite = dancer && !session.offline;
+  const canWrite = dancer && !session.offline && compact;
   const showActions = canWrite && (
     Boolean(error)
     || (open && !slot?.myAttendance)
@@ -189,7 +190,7 @@ export function SlotPanel({ id, onClose }) {
   });
   const requestsSection = dancer && slot && compact && nobodyToInvite && !requests.length ? (
     <p className={styles.hint}>К сожалению на данный слот позвать больше некого</p>
-  ) : dancer && slot && requests.length ? (
+  ) : dancer && slot && compact && requests.length ? (
     <section className={[compact ? styles.section : styles.inbox, compact ? styles.slotRequests : "", compact && pairAssigned ? styles.slotPairSection : ""].filter(Boolean).join(" ")}>
       <h2 className={compact ? styles.lead : styles.slotSectionTitle}>
         {compact && pairAssigned ? "Пара назначена" : "Запросы"}
@@ -255,29 +256,22 @@ export function SlotPanel({ id, onClose }) {
       {slotQuery.isLoading ? <p className={styles.status}>Загрузка</p> : null}
       {slotQuery.isError ? (
         slotQuery.error.code === "NETWORK" ? (
-          <OfflineBanner>Этот слот не сохранён на устройстве. Подключитесь к сети, чтобы открыть его полностью.</OfflineBanner>
+          <OfflineBanner compact={Boolean(onClose)}>Этот слот не сохранён на устройстве. Подключитесь к сети, чтобы открыть его полностью.</OfflineBanner>
         ) : (
           <p className={styles.error}>{slotQuery.error.message}</p>
         )
       ) : null}
-      {slot && session.offline ? (
+      {slot && session.offline && !onClose ? (
         <OfflineBanner>Слот можно просмотреть. Запись, приглашения и ответы на запросы появятся, когда будет сеть.</OfflineBanner>
       ) : null}
       {slot ? (
         <article className={[styles.panel, onClose ? styles.slotDialog : ""].filter(Boolean).join(" ")}>
           <div className={styles.cluster}>
-            <header className={onClose ? styles.dialogShell : styles.slotHead}>
+            <header className={[onClose ? styles.dialogShell : styles.slotHead, onClose && session.offline ? styles.dialogShellPlain : ""].filter(Boolean).join(" ")}>
               <div className={onClose ? styles.dialogHead : undefined}>
                 {onClose ? (
                   <h2 className={styles.dialogTitle} id="slot-dialog-title">
-                    <Link className={styles.dialogLink} to={`/slots/${id}`} target="_blank" rel="noopener noreferrer" title="Открыть страницу слота">
-                      <span>{slotHeading(new Date(slot.startsAt))}</span>
-                      <svg className={styles.dialogLinkIcon} viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                        <path d="M14 5h5v5M19 5l-8 8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        <path d="M17 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </Link>
-                    <span className={styles.dialogTitlePlain}>{slotHeading(new Date(slot.startsAt))}</span>
+                    {slotHeading(new Date(slot.startsAt))}
                   </h2>
                 ) : (
                   <h1 className={styles.title} id="slot-dialog-title">
@@ -319,6 +313,9 @@ export function SlotPanel({ id, onClose }) {
                 </>
               ) : null}
             </header>
+            {session.offline && onClose ? (
+              <OfflineBanner compact>Слот можно просмотреть. Запись, приглашения и ответы на запросы появятся, когда будет сеть.</OfflineBanner>
+            ) : null}
             {showActions ? (
             <div className={[styles.section, slot.myAttendance && !slot.myPair && !started ? styles.slotAlone : ""].filter(Boolean).join(" ")}>
               {error ? <p className={styles.error}>{error}</p> : null}

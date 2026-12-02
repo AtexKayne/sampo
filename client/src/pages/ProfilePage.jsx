@@ -43,7 +43,21 @@ export function ProfilePage() {
   if (session.offline) {
     return (
       <Shell user={session.user} onLogout={onLogout} pending={pendingLogout}>
-        <OfflineBanner>Профиль и список пользователей сейчас недоступны. Подключитесь к сети, чтобы смотреть и менять данные.</OfflineBanner>
+        {session.user.appRole === "admin" ? (
+          <h1 className={styles.title}>Пользователи</h1>
+        ) : (
+          <div className={styles.profileHead}>
+            <h1 className={styles.title}>Профиль</h1>
+            <button className={`${styles.button} ${styles.mobileLogout}`} type="button" disabled={pendingLogout} onClick={onLogout}>
+              Выйти
+            </button>
+          </div>
+        )}
+        <OfflineBanner>
+          {session.user.appRole === "admin"
+            ? "Список пользователей сейчас недоступен. Подключитесь к сети, чтобы смотреть и менять данные."
+            : "Профиль сейчас недоступен. Подключитесь к сети, чтобы смотреть и менять данные."}
+        </OfflineBanner>
       </Shell>
     );
   }
@@ -106,6 +120,8 @@ export function AdminUserPage() {
   if (session.offline) {
     return (
       <Shell user={session.user} onLogout={onLogout} pending={pendingLogout}>
+        <Link className={styles.back} to="/me#admin-users">К пользователям</Link>
+        <h1 className={styles.title}>Профиль</h1>
         <OfflineBanner>Профиль сейчас недоступен. Подключитесь к сети, чтобы смотреть и менять данные.</OfflineBanner>
       </Shell>
     );

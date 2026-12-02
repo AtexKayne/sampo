@@ -84,14 +84,13 @@ export function RatingPage() {
   return (
     <Shell user={session.user} onLogout={onLogout} pending={pendingLogout}>
       <h1 className={styles.title}>Рейтинг</h1>
+      {rating.isError && (rating.error.code === "NETWORK" || session.offline) ? (
+        <OfflineBanner>Рейтинг не сохранён на устройстве. Подключитесь к сети, чтобы открыть таблицу.</OfflineBanner>
+      ) : null}
       <div className={styles.profile}>
         {rating.isLoading ? <p className={styles.status}>Загрузка</p> : null}
-        {rating.isError ? (
-          rating.error.code === "NETWORK" || session.offline ? (
-            <OfflineBanner>Рейтинг не сохранён на устройстве. Подключитесь к сети, чтобы открыть таблицу.</OfflineBanner>
-          ) : (
-            <p className={styles.error}>{rating.error.message}</p>
-          )
+        {rating.isError && rating.error.code !== "NETWORK" && !session.offline ? (
+          <p className={styles.error}>{rating.error.message}</p>
         ) : null}
         {visits ? (
           <section className={styles.visits} aria-labelledby="rating-visits-title">

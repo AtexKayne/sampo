@@ -30,14 +30,14 @@ export function RequestsPage() {
     queryFn: () => loadRequestBox(userId, "incoming"),
     enabled: ready,
     networkMode: "always",
-    placeholderData: userId ? (readRequestBox(userId, "incoming") ?? undefined) : undefined,
+    placeholderData: () => (userId ? readRequestBox(userId, "incoming") : null) ?? undefined,
   });
   const outgoingQuery = useQuery({
     queryKey: ["requests", "outgoing"],
     queryFn: () => loadRequestBox(userId, "outgoing"),
     enabled: ready,
     networkMode: "always",
-    placeholderData: userId ? (readRequestBox(userId, "outgoing") ?? undefined) : undefined,
+    placeholderData: () => (userId ? readRequestBox(userId, "outgoing") : null) ?? undefined,
   });
   const requestsQuery = box === "incoming" ? incomingQuery : outgoingQuery;
   const run = useMutation({

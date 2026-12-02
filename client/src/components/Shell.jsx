@@ -31,7 +31,7 @@ export function Shell({ user, onLogout, pending, fill = false, wide = false, chi
     queryFn: () => loadRequestBox(user.id, "incoming"),
     enabled: Boolean(user) && user.appRole !== "admin",
     networkMode: "always",
-    placeholderData: user?.id ? (readRequestBox(user.id, "incoming") ?? undefined) : undefined,
+    placeholderData: () => (user?.id ? readRequestBox(user.id, "incoming") : null) ?? undefined,
   });
   const incomingCount = (incoming.data?.requests ?? []).filter((item) => item.status === "pending").length;
   const accountSwitch = user?.accountSwitch && !session.offline;
