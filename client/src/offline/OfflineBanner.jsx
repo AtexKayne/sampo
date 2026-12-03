@@ -1,9 +1,14 @@
+import { useEffect, useState } from "react";
 import styles from "./OfflineBanner.module.scss";
+
+const SHOW_AFTER_MS = 2000;
 
 export function OfflineScreen({ onRetry, children }) {
   return (
     <main className={styles.screen}>
-      <OfflineBanner>{children ?? "Проверьте подключение и попробуйте снова. Без сети можно открыть уже сохранённые слоты и запросы."}</OfflineBanner>
+      <OfflineBanner wait={false}>
+        {children ?? "Проверьте подключение и попробуйте снова. Без сети можно открыть уже сохранённые слоты и запросы."}
+      </OfflineBanner>
       {onRetry ? (
         <button className={styles.retry} type="button" onClick={onRetry}>
           Повторить
@@ -13,7 +18,14 @@ export function OfflineScreen({ onRetry, children }) {
   );
 }
 
-export function OfflineBanner({ children, compact = false }) {
+export function OfflineBanner({ children, compact = false, wait = true }) {
+  const [visible, setVisible] = useState(!wait);
+  useEffect(() => {
+    if (!wait) return undefined;
+    const timer = window.setTimeout(() => setVisible(true), SHOW_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [wait]);
+  if (!visible) return null;
   return (
     <div className={[styles.wrap, compact ? styles.wrapCompact : ""].filter(Boolean).join(" ")}>
       <button

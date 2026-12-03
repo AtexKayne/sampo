@@ -11,7 +11,10 @@ function applyUser(user, offline) {
 }
 
 export function SessionProvider({ children }) {
-  const [state, setState] = useState({ status: "loading", user: null, offline: false });
+  const [state, setState] = useState(() => {
+    const cached = readLastUser();
+    return cached ? applyUser(cached, false) : { status: "loading", user: null, offline: false };
+  });
 
   useEffect(() => {
     let active = true;

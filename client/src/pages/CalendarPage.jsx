@@ -120,7 +120,7 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
         return data;
       } catch (error) {
         const cached = readSlots(viewerId, rangeFrom, rangeTo);
-        if (error.code === "NETWORK" && cached) return cached;
+        if (error.code === "NETWORK" && cached) return { ...cached, offline: true };
         throw error;
       }
     },
@@ -128,7 +128,7 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
     networkMode: "always",
     placeholderData: () => cachedSlots ?? undefined,
   });
-  const offlineView = Boolean(!slotsQuery.isFetching && (session.offline || slotsQuery.data?.offline));
+  const offlineView = Boolean(session.offline || slotsQuery.data?.offline);
   const cachedWindows = viewerId ? readWindows(viewerId) : null;
   const windowsQuery = useQuery({
     queryKey: ["windows"],
@@ -139,7 +139,7 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
         return data;
       } catch (error) {
         const cached = readWindows(viewerId);
-        if (error.code === "NETWORK" && cached) return cached;
+        if (error.code === "NETWORK" && cached) return { ...cached, offline: true };
         throw error;
       }
     },

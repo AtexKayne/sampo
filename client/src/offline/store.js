@@ -58,7 +58,7 @@ export function readSlots(userId, from, to) {
   if (!userId) return null;
   const entry = slotsMap()[slotsEntryKey(userId, from, to)];
   if (!entry || !Array.isArray(entry.slots)) return null;
-  return { slots: entry.slots, savedAt: entry.savedAt, offline: true };
+  return { slots: entry.slots, savedAt: entry.savedAt };
 }
 
 export function readSlot(userId, id) {
@@ -66,7 +66,7 @@ export function readSlot(userId, id) {
   for (const [key, entry] of Object.entries(slotsMap())) {
     if (!key.startsWith(`${userId}:`) || !Array.isArray(entry?.slots)) continue;
     const slot = entry.slots.find((item) => item.id === id);
-    if (slot) return { ...slot, offline: true };
+    if (slot) return slot;
   }
   return null;
 }
@@ -87,7 +87,7 @@ export function readWindows(userId) {
   if (!userId) return null;
   const entry = windowsMap()[userId];
   if (!entry || !Array.isArray(entry.windows)) return null;
-  return { windows: entry.windows, savedAt: entry.savedAt, offline: true };
+  return { windows: entry.windows, savedAt: entry.savedAt };
 }
 
 function requestsState(userId) {
@@ -128,7 +128,7 @@ export function readRequestBox(userId, box) {
   if (!userId || !box) return null;
   const entry = requestsState(userId).boxes[box];
   if (!entry || !Array.isArray(entry.requests)) return null;
-  return { requests: entry.requests, savedAt: entry.savedAt, offline: true };
+  return { requests: entry.requests, savedAt: entry.savedAt };
 }
 
 export function rememberRequest(userId, item) {
@@ -142,5 +142,5 @@ export function readRequest(userId, id) {
   if (!userId || !id) return null;
   const item = requestsState(userId).byId[id];
   if (!item) return null;
-  return { ...item, offline: true };
+  return item;
 }

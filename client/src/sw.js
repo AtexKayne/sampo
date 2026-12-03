@@ -23,13 +23,13 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api")) return;
   if (url.pathname === "/ws" || url.pathname.includes("hot-update")) return;
-  if (event.request.mode === "navigate") {
-    event.respondWith(networkThenShell(event.request));
+  const shell = event.request.mode === "navigate";
+  if (!shell && !isShellAsset(url.pathname)) return;
+  if (__SW_DEV__) {
+    event.respondWith(networkThenCache(event.request, shell));
     return;
   }
-  if (isShellAsset(url.pathname)) {
-    event.respondWith(networkThenCache(event.request));
-  }
+  event.respondWith(cacheFirst(event, event.request, shell));
 });
 
 function isShellAsset(pathname) {
@@ -42,32 +42,36 @@ function isShellAsset(pathname) {
   );
 }
 
-async function networkThenShell(request) {
-  try {
-    const response = await fetch(request);
-    if (response.ok) {
-      const cache = await caches.open(SHELL_CACHE);
-      cache.put("/", response.clone());
+async function cacheFirst(event, request, shell) {
+  const cache = await caches.open(SHELL_CACHE);
+  const cached = shell ? (await cache.match("/")) || (await cache.match(request)) : await cache.match(request);
+  const revalidate = fetch(request)
+    .then((response) => {
+      if (response.ok) cache.put(shell ? "/" : request, response.clone());
       return response;
-    }
-  } catch {
-    // Нет сети — оболочка из кэша.
+    })
+    .catch(() => null);
+  if (cached) {
+    event.waitUntil(revalidate);
+    return cached;
   }
-  return (await caches.match("/")) || (await caches.match(request)) || Response.error();
+  const response = await revalidate;
+  return response?.ok ? response : Response.error();
 }
 
-async function networkThenCache(request) {
+async function networkThenCache(request, shell) {
+  const cache = await caches.open(SHELL_CACHE);
   try {
     const response = await fetch(request);
     if (response.ok) {
-      const cache = await caches.open(SHELL_CACHE);
-      cache.put(request, response.clone());
+      cache.put(shell ? "/" : request, response.clone());
       return response;
     }
   } catch {
-    // Нет сети — скрипты и стили из кэша.
+    // Нет сети — оболочка и скрипты из кэша.
   }
-  return (await caches.match(request)) || Response.error();
+  const cached = shell ? (await cache.match("/")) || (await cache.match(request)) : await cache.match(request);
+  return cached || Response.error();
 }
 
 self.addEventListener("push", (event) => {

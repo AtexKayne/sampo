@@ -8,7 +8,7 @@ export async function loadRequestBox(userId, box) {
     return data;
   } catch (error) {
     const cached = readRequestBox(userId, box);
-    if (error.code === "NETWORK" && cached) return cached;
+    if (error.code === "NETWORK" && cached) return { ...cached, offline: true };
     throw error;
   }
 }
@@ -20,7 +20,7 @@ export async function loadRequest(userId, id) {
     return data;
   } catch (error) {
     const cached = readRequest(userId, id);
-    if (error.code === "NETWORK" && cached) return cached;
+    if (error.code === "NETWORK" && cached) return { ...cached, offline: true };
     throw error;
   }
 }

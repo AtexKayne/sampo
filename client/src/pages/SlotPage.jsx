@@ -34,7 +34,7 @@ export function SlotPanel({ id, onClose }) {
         return await api(`/api/slots/${id}`);
       } catch (error) {
         const cached = session.user?.id ? readSlot(session.user.id, id) : null;
-        if (error.code === "NETWORK" && cached) return cached;
+        if (error.code === "NETWORK" && cached) return { ...cached, offline: true };
         throw error;
       }
     },
