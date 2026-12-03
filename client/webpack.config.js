@@ -1,6 +1,5 @@
 const fs = require("fs");
 const path = require("path");
-const webpack = require("webpack");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 const MiniCssExtractPlugin = require("mini-css-extract-plugin");
 const CopyWebpackPlugin = require("copy-webpack-plugin");
@@ -128,11 +127,6 @@ module.exports = (env, argv) => {
     },
     devtool: false,
     devServer: false,
-    plugins: [
-      new webpack.DefinePlugin({
-        __SW_DEV__: JSON.stringify(!isProd),
-      }),
-    ],
   };
 
   return [appConfig, swConfig];

@@ -1,10 +1,11 @@
 const SHELL_CACHE = "sampo-shell-v4";
+const DEV_SERVER = self.location.port === "8080";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(SHELL_CACHE)
-      .then((cache) => cache.addAll(["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"]))
+      .then((cache) => precacheShell(cache))
       .then(() => self.skipWaiting())
       .catch(() => self.skipWaiting()),
   );
@@ -25,7 +26,7 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname === "/ws" || url.pathname.includes("hot-update")) return;
   const shell = event.request.mode === "navigate";
   if (!shell && !isShellAsset(url.pathname)) return;
-  if (__SW_DEV__) {
+  if (DEV_SERVER) {
     event.respondWith(networkThenCache(event.request, shell));
     return;
   }
@@ -44,13 +45,8 @@ function isShellAsset(pathname) {
 
 async function cacheFirst(event, request, shell) {
   const cache = await caches.open(SHELL_CACHE);
-  const cached = shell ? (await cache.match("/")) || (await cache.match(request)) : await cache.match(request);
-  const revalidate = fetch(request)
-    .then((response) => {
-      if (response.ok) cache.put(shell ? "/" : request, response.clone());
-      return response;
-    })
-    .catch(() => null);
+  const cached = await readCached(cache, request, shell);
+  const revalidate = refresh(cache, request, shell);
   if (cached) {
     event.waitUntil(revalidate);
     return cached;
@@ -64,14 +60,59 @@ async function networkThenCache(request, shell) {
   try {
     const response = await fetch(request);
     if (response.ok) {
-      cache.put(shell ? "/" : request, response.clone());
+      store(cache, shell ? "/" : request, response.clone()).catch(() => {});
       return response;
     }
   } catch {
     // Нет сети — оболочка и скрипты из кэша.
   }
-  const cached = shell ? (await cache.match("/")) || (await cache.match(request)) : await cache.match(request);
-  return cached || Response.error();
+  return (await readCached(cache, request, shell)) || Response.error();
+}
+
+async function precacheShell(cache) {
+  const index = await fetch(new Request("/", { cache: "reload" }));
+  if (!index.ok) return;
+  const html = await index.clone().text();
+  await store(cache, "/", index);
+  const urls = new Set(["/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/favicon.ico"]);
+  for (const match of html.matchAll(/\s(?:src|href)="(\/[^"]+)"/g)) urls.add(match[1].split("#")[0]);
+  await Promise.all(
+    [...urls].map(async (url) => {
+      try {
+        const response = await fetch(url);
+        if (response.ok) await store(cache, url, response);
+      } catch {
+        // Необязательный файл оболочки.
+      }
+    }),
+  );
+}
+
+async function refresh(cache, request, shell) {
+  try {
+    const response = await fetch(request);
+    if (response.ok) await store(cache, shell ? "/" : request, response.clone());
+    return response;
+  } catch {
+    return null;
+  }
+}
+
+async function readCached(cache, request, shell) {
+  if (shell) return (await cache.match("/")) || (await cache.match(request));
+  return cache.match(request);
+}
+
+async function store(cache, key, response) {
+  const headers = new Headers(response.headers);
+  headers.delete("cache-control");
+  headers.delete("pragma");
+  headers.delete("expires");
+  const body = await response.blob();
+  await cache.put(
+    key,
+    new Response(body, { status: response.status, statusText: response.statusText, headers }),
+  );
 }
 
 self.addEventListener("push", (event) => {
