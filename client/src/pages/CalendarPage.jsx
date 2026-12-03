@@ -163,6 +163,10 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
     if (!canCreate && weekOffset < 0) setWeekOffset(0);
   }, [canCreate, weekOffset]);
 
+  useEffect(() => {
+    if (offlineView && weekOffset > 0) setWeekOffset(0);
+  }, [offlineView, weekOffset]);
+
   const focusProposal = proposalPathId || searchParams.get("proposal");
   useEffect(() => {
     if (!focusProposal || session.user?.appRole !== "admin") return undefined;
@@ -389,6 +393,7 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
 
   function changeWeek(next) {
     if (next < 0 && !canCreate) return;
+    if (next > 0 && offlineView) return;
     setWeekOffset(next);
     setSelection(null);
     setWindowEdit(null);
@@ -592,7 +597,13 @@ export function CalendarPage({ heading = "Календарь", adminOnly = false
               </svg>
             </button>
             <p className={styles.range}>{formatRange(anchor, rangeEnd)}</p>
-            <button className={styles.navButton} type="button" aria-label="Следующая неделя" onClick={() => changeWeek(weekOffset + 1)}>
+            <button
+              className={styles.navButton}
+              type="button"
+              aria-label="Следующая неделя"
+              disabled={offlineView}
+              onClick={() => changeWeek(weekOffset + 1)}
+            >
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                 <path d="M9.5 6.5 15 12l-5.5 5.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>

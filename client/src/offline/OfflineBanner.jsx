@@ -16,7 +16,12 @@ export function OfflineScreen({ onRetry, children }) {
 export function OfflineBanner({ children, compact = false }) {
   return (
     <div className={[styles.wrap, compact ? styles.wrapCompact : ""].filter(Boolean).join(" ")}>
-      <div className={styles.note} role="status">
+      <button
+        className={styles.note}
+        type="button"
+        title="Обновить страницу"
+        onClick={() => window.location.reload()}
+      >
         <svg className={styles.icon} viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
           <circle className={styles.dot} cx="12" cy="19" r="1.5" />
           <path d="M9.17 16.17a4 4 0 0 1 5.66 0M5.99 12.99a8.5 8.5 0 0 1 12.02 0M2.81 9.81a13 13 0 0 1 18.38 0" />
@@ -27,7 +32,7 @@ export function OfflineBanner({ children, compact = false }) {
           <p className={styles.title}>Нет сети</p>
           <p className={styles.text}>{children}</p>
         </div>
-      </div>
+      </button>
     </div>
   );
 }

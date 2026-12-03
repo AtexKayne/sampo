@@ -96,6 +96,7 @@ input[type="radio"]:not([class]) {
   margin: 0;
   border: 1.5px solid color-mix(in srgb, var(--ink) 32%, var(--line));
   background-color: var(--surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 3.6 8 13.4 14 3.6' fill='none' stroke='%23f7f6f3' stroke-width='1.7' stroke-linecap='square' stroke-linejoin='miter'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: center;
   background-size: 0 0;
@@ -110,23 +111,17 @@ input[type="radio"]:not([class]) {
 
 input[type="checkbox"]:not([class]) {
   border-radius: 6px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.2 8.2 6.4 11.4 12.8 4.6' fill='none' stroke='%23f7f6f3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 input[type="radio"]:not([class]) {
   border-radius: 50%;
-  background-image: radial-gradient(circle, var(--ink) 100%, transparent 100%);
 }
 
-input[type="checkbox"]:not([class]):checked {
+input[type="checkbox"]:not([class]):checked,
+input[type="radio"]:not([class]):checked {
   border-color: var(--accent);
   background-color: var(--accent);
   background-size: 12px 12px;
-}
-
-input[type="radio"]:not([class]):checked {
-  border-color: var(--accent);
-  background-size: 8px 8px;
 }
 
 input[type="checkbox"]:not([class]):active:not(:disabled),

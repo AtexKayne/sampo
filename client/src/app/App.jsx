@@ -15,6 +15,7 @@ import { AdminSettingsPage } from "../pages/AdminSettingsPage.jsx";
 import { AdminUserPage, ProfilePage } from "../pages/ProfilePage.jsx";
 import { RatingPage } from "../pages/RatingPage.jsx";
 import { DancerPage } from "../pages/DancerPage.jsx";
+import { LaunchCurtain } from "../launch.js";
 import { NotificationsProvider } from "../notifications/NotificationsProvider.jsx";
 import { SessionProvider } from "../session/SessionProvider.jsx";
 
@@ -39,6 +40,7 @@ export function App() {
       <BrowserRouter>
         <ScrollToTop />
         <SessionProvider>
+          <LaunchCurtain />
           <NotificationsProvider>
             <DocumentMeta />
             <Routes>

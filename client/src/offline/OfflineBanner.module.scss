@@ -43,6 +43,8 @@
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--warn) 10%, var(--surface));
   color: var(--ink);
+  text-align: left;
+  appearance: none;
   box-sizing: border-box;
 }
 

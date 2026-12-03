@@ -39,6 +39,203 @@
       content="Запись на самоподготовку в студии парных танцев: календарь слотов, приглашения в пару и свободное время. vparaplane."
     />
     <meta name="twitter:image" content="https://vparaplane.ru/icons/og.png" />
+    <style>
+      #launch {
+        display: none;
+      }
+
+      html.is-launching,
+      html.is-launching body {
+        background: #f6f5f2;
+        overflow: hidden;
+      }
+
+      html.is-launching #root {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      html.is-launch-out #root {
+        opacity: 1;
+      }
+
+      html.is-launching #launch {
+        position: fixed;
+        z-index: 80;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        padding:
+          max(24px, env(safe-area-inset-top, 0px))
+          24px
+          max(24px, env(safe-area-inset-bottom, 0px));
+        background: #f6f5f2;
+        color: #121212;
+        font-family: "Manrope", system-ui, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+      }
+
+      .launch-stage {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+
+      .launch-mark {
+        width: 64px;
+        height: 64px;
+        opacity: 0;
+        transform: scale(0.94);
+        animation: launchMark 700ms cubic-bezier(0.22, 1, 0.36, 1) 40ms forwards;
+      }
+
+      .launch-mark rect,
+      .launch-mark path {
+        fill: none;
+        stroke: #121212;
+        stroke-linecap: square;
+        stroke-linejoin: miter;
+      }
+
+      .launch-mark rect {
+        stroke-width: 1.5;
+        stroke-dasharray: 122;
+        stroke-dashoffset: 122;
+        animation: launchDraw 560ms cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards;
+      }
+
+      .launch-mark path {
+        stroke-width: 1.6;
+        stroke-dasharray: 30;
+        stroke-dashoffset: 30;
+        animation: launchDraw 460ms cubic-bezier(0.22, 1, 0.36, 1) 320ms forwards;
+      }
+
+      .launch-eyebrow {
+        position: relative;
+        margin: 22px 0 0;
+        color: #9a7b4f;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.22em;
+        line-height: 1;
+        text-transform: lowercase;
+        opacity: 0;
+        transform: translateY(6px);
+        animation: launchEyebrow 720ms cubic-bezier(0.22, 1, 0.36, 1) 460ms forwards;
+      }
+
+      .launch-title {
+        position: relative;
+        margin: 12px 0 0;
+        font-family: "Cormorant Garamond", "Times New Roman", serif;
+        font-size: 60px;
+        font-weight: 500;
+        letter-spacing: -0.03em;
+        line-height: 0.9;
+        opacity: 0;
+        transform: translateY(10px);
+        animation: launchTitle 700ms cubic-bezier(0.22, 1, 0.36, 1) 560ms forwards;
+      }
+
+      .launch-rule {
+        position: relative;
+        width: 64px;
+        height: 1px;
+        margin-top: 18px;
+        transform: scaleX(0);
+        animation: launchRule 460ms cubic-bezier(0.22, 1, 0.36, 1) 860ms forwards;
+      }
+
+      .launch-rule::before {
+        content: "";
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: #9a7b4f;
+        animation: launchBreath 2.4s ease-in-out 1400ms infinite;
+      }
+
+      html.is-launch-out #launch {
+        animation: launchFade 560ms ease forwards;
+      }
+
+      @keyframes launchMark {
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+
+      @keyframes launchDraw {
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+
+      @keyframes launchEyebrow {
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes launchTitle {
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes launchRule {
+        to {
+          transform: scaleX(1);
+        }
+      }
+
+      @keyframes launchBreath {
+        0%,
+        100% {
+          opacity: 1;
+        }
+
+        50% {
+          opacity: 0.35;
+        }
+      }
+
+      @keyframes launchFade {
+        to {
+          opacity: 0;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html.is-launching #launch {
+          display: none;
+        }
+
+        html.is-launching #root {
+          opacity: 1;
+          pointer-events: auto;
+        }
+      }
+    </style>
+    <script>
+      (function () {
+        var phone = window.matchMedia("(max-width: 799px), (max-height: 520px) and (max-width: 950px)").matches;
+        var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (phone && !reduce) {
+          var root = document.documentElement;
+          root.classList.add("is-launching");
+          root.dataset.launchAt = String(performance.now());
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -73,6 +270,17 @@
     </script>
   </head>
   <body>
+    <div id="launch" aria-hidden="true">
+      <div class="launch-stage">
+        <svg class="launch-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="0.75" y="0.75" width="30.5" height="30.5" />
+          <path d="M8.5 10.5 L16 22.5 L23.5 10.5" />
+        </svg>
+        <p class="launch-eyebrow">vparaplane</p>
+        <p class="launch-title">Сампо</p>
+        <span class="launch-rule"></span>
+      </div>
+    </div>
     <div id="root"></div>
   </body>
 </html>
