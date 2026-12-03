@@ -2,7 +2,7 @@
 
 Сампо ставится на один сервер Ubuntu или Debian. Nginx отдаёт собранный клиент и проксирует `/api` на Node.js, который слушает только `127.0.0.1:3000`. PostgreSQL стоит на той же машине. Миграции применяются при старте процесса.
 
-После пуша в ветку `main` GitHub Actions запускает на сервере `deploy/pull.sh` через self-hosted runner. Сервер сам забирает `origin/main`, собирает клиент и перезапускает службу. Runner нужен, когда сервер в домашней сети и до него нельзя достучаться SSH из интернета.
+После пуша в ветку `main` GitHub Actions выкладывает код на оба сервера: боевой `vparaplane.ru` по SSH (секреты `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`) и домашний мини-ПК через self-hosted runner с меткой `sampo`. Каждый сервер сам забирает `origin/main`, собирает клиент и перезапускает службу. Runner нужен, когда до машины нельзя достучаться SSH из интернета.
 
 Доступ по SSH — в локальном `docs/server.local.md`. Этого файла нет в git. Файл `server/.env` деплой не перезаписывает.
 
@@ -41,11 +41,11 @@ bash /opt/sampo/deploy/install.sh \
 
 В конце скрипт печатает публичный ключ сервера. Добавьте его в GitHub → Settings → Deploy keys без права записи. Им сервер забирает код. Временный `/root/.ssh/github_bootstrap` после этого можно убрать из Deploy keys.
 
-На сервере поставьте GitHub Actions runner от пользователя `sampo` с меткой `sampo` и включите его в systemd. Workflow `.github/workflows/deploy.yml` выполняется на этом runner и вызывает `deploy/pull.sh`. Секреты `DEPLOY_HOST`, `DEPLOY_USER` и `DEPLOY_SSH_KEY` для домашней машины не нужны.
+На домашнем сервере в LAN поставьте GitHub Actions runner от пользователя `sampo` с меткой `sampo` и включите его в systemd. Боевой сервер в интернете выкладывается по SSH: секреты `DEPLOY_HOST`, `DEPLOY_USER` и `DEPLOY_SSH_KEY`. Для мини-ПК эти секреты не нужны.
 
 ## Что происходит при пуше
 
-Workflow `.github/workflows/deploy.yml` запускается на пуш в `main` и вручную из вкладки Actions. На сервере выполняется `deploy/pull.sh`:
+Workflow `.github/workflows/deploy.yml` запускается на пуш в `main` и вручную из вкладки Actions. Два задания: мини-ПК и `vparaplane.ru`. На каждом сервере выполняется `deploy/pull.sh`:
 
 1. `git fetch` и `git reset --hard origin/main`
 2. `npm ci` и production-сборка клиента
@@ -54,7 +54,7 @@ Workflow `.github/workflows/deploy.yml` запускается на пуш в `m
 
 Файл `server/.env` и база при этом не трогаются. Правки, сделанные прямо на сервере в отслеживаемых файлах, затрутся следующим пушем.
 
-Первый пуш, если сервер ещё не установлен или runner не в статусе Idle, завершится ошибкой. После установки откройте Actions и перезапустите Deploy.
+Первый пуш, если сервер ещё не установлен, на мини-ПК нет Idle runner или нет SSH-секретов для боевого сервера, завершится ошибкой. После установки откройте Actions и перезапустите Deploy.
 
 ## Проверка и логи
 
