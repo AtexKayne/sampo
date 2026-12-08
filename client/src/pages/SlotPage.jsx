@@ -96,7 +96,8 @@ export function SlotPanel({ id, onClose }) {
   const pairAssigned = Boolean(slot?.myPair);
   const freePeople = freeQuery.data?.users ?? [];
   const nobodyToInvite = compact && open && !pairAssigned && freeQuery.isSuccess && freePeople.length === 0;
-  const canWrite = dancer && !session.offline && compact;
+  const offlineView = Boolean(session.offline || slot?.offline);
+  const canWrite = dancer && !offlineView && compact;
   const showActions = canWrite && (
     Boolean(error)
     || (open && !slot?.myAttendance)
@@ -261,13 +262,13 @@ export function SlotPanel({ id, onClose }) {
           <p className={styles.error}>{slotQuery.error.message}</p>
         )
       ) : null}
-      {slot && session.offline && !onClose ? (
+      {slot && offlineView && !onClose ? (
         <OfflineBanner>Слот можно просмотреть. Запись, приглашения и ответы на запросы появятся, когда будет сеть.</OfflineBanner>
       ) : null}
       {slot ? (
         <article className={[styles.panel, onClose ? styles.slotDialog : ""].filter(Boolean).join(" ")}>
           <div className={styles.cluster}>
-            <header className={[onClose ? styles.dialogShell : styles.slotHead, onClose && session.offline ? styles.dialogShellPlain : ""].filter(Boolean).join(" ")}>
+            <header className={[onClose ? styles.dialogShell : styles.slotHead, onClose && offlineView ? styles.dialogShellPlain : ""].filter(Boolean).join(" ")}>
               <div className={onClose ? styles.dialogHead : undefined}>
                 {onClose ? (
                   <h2 className={styles.dialogTitle} id="slot-dialog-title">
@@ -292,6 +293,11 @@ export function SlotPanel({ id, onClose }) {
                     {formatSlotTime(slot.startsAt, slot.endsAt)}, {slot.place}
                     {!dancer && slot.visibility === "closed" ? " · Закрытое" : ""}
                   </p>
+                  {!offlineView ? (
+                    <Link className={styles.button} to={`/slots/${slot.id}`}>
+                      Открыть страницу слота
+                    </Link>
+                  ) : null}
                 </div>
               ) : null}
               {!onClose ? (
@@ -313,7 +319,7 @@ export function SlotPanel({ id, onClose }) {
                 </>
               ) : null}
             </header>
-            {session.offline && onClose ? (
+            {offlineView && onClose ? (
               <OfflineBanner compact>Слот можно просмотреть. Запись, приглашения и ответы на запросы появятся, когда будет сеть.</OfflineBanner>
             ) : null}
             {showActions ? (
