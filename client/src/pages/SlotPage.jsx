@@ -45,9 +45,10 @@ export function SlotPanel({ id, onClose }) {
     queryKey: ["free", id],
     queryFn: () => api(`/api/slots/${id}/free`),
     enabled: session.status === "ready"
-      && Boolean(onClose)
       && session.user?.appRole !== "admin"
+      && !session.offline
       && slotQuery.isSuccess
+      && !slotQuery.data?.offline
       && !slotQuery.data?.myPair,
   });
 
@@ -97,7 +98,7 @@ export function SlotPanel({ id, onClose }) {
   const freePeople = freeQuery.data?.users ?? [];
   const nobodyToInvite = compact && open && !pairAssigned && freeQuery.isSuccess && freePeople.length === 0;
   const offlineView = Boolean(session.offline || slot?.offline);
-  const canWrite = dancer && !offlineView && compact;
+  const canWrite = dancer && !offlineView;
   const showActions = canWrite && (
     Boolean(error)
     || (open && !slot?.myAttendance)
@@ -191,7 +192,7 @@ export function SlotPanel({ id, onClose }) {
   });
   const requestsSection = dancer && slot && compact && nobodyToInvite && !requests.length ? (
     <p className={styles.hint}>К сожалению на данный слот позвать больше некого</p>
-  ) : dancer && slot && compact && requests.length ? (
+  ) : dancer && slot && requests.length ? (
     <section className={[compact ? styles.section : styles.inbox, compact ? styles.slotRequests : "", compact && pairAssigned ? styles.slotPairSection : ""].filter(Boolean).join(" ")}>
       <h2 className={compact ? styles.lead : styles.slotSectionTitle}>
         {compact && pairAssigned ? "Пара назначена" : "Запросы"}
@@ -272,7 +273,22 @@ export function SlotPanel({ id, onClose }) {
               <div className={onClose ? styles.dialogHead : undefined}>
                 {onClose ? (
                   <h2 className={styles.dialogTitle} id="slot-dialog-title">
-                    {slotHeading(new Date(slot.startsAt))}
+                    {!offlineView ? (
+                      <Link
+                        className={styles.dialogLink}
+                        to={`/slots/${id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Открыть страницу слота"
+                      >
+                        <span>{slotHeading(new Date(slot.startsAt))}</span>
+                        <svg className={styles.dialogLinkIcon} viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                          <path d="M14 5h5v5M19 5l-8 8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                          <path d="M17 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </Link>
+                    ) : null}
+                    <span className={offlineView ? undefined : styles.dialogTitlePlain}>{slotHeading(new Date(slot.startsAt))}</span>
                   </h2>
                 ) : (
                   <h1 className={styles.title} id="slot-dialog-title">
@@ -293,11 +309,6 @@ export function SlotPanel({ id, onClose }) {
                     {formatSlotTime(slot.startsAt, slot.endsAt)}, {slot.place}
                     {!dancer && slot.visibility === "closed" ? " · Закрытое" : ""}
                   </p>
-                  {!offlineView ? (
-                    <Link className={styles.button} to={`/slots/${slot.id}`}>
-                      Открыть страницу слота
-                    </Link>
-                  ) : null}
                 </div>
               ) : null}
               {!onClose ? (
