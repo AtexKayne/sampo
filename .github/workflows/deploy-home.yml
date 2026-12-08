@@ -1,0 +1,47 @@
+name: Мини-ПК
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: home-deploy
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Доступен
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      online: ${{ steps.check.outputs.online }}
+    permissions:
+      actions: read
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          status="unknown"
+          if out="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runners" --jq '[.runners[] | select(any(.labels[]; .name == "sampo")) | .status] | if any(. == "online") then "online" elif length == 0 then "absent" else .[0] end')"; then
+            status="$out"
+          fi
+          if [ "$status" = "online" ]; then
+            echo "online=true" >> "$GITHUB_OUTPUT"
+            echo "Runner с меткой sampo в сети"
+          else
+            echo "online=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Мини-ПК::Runner выключен или не зарегистрирован ($status). Выкладка пропущена."
+          fi
+
+  deploy:
+    name: Выкладка
+    needs: check
+    if: needs.check.outputs.online == 'true'
+    runs-on: [self-hosted, sampo]
+    timeout-minutes: 20
+    steps:
+      - name: Подтянуть код на домашний сервер
+        run: bash /opt/sampo/deploy/pull.sh

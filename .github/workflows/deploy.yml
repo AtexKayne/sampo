@@ -10,16 +10,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  home:
-    name: Мини-ПК
-    runs-on: [self-hosted, sampo]
-    steps:
-      - name: Подтянуть код на домашний сервер
-        run: bash /opt/sampo/deploy/pull.sh
-
   prod:
     name: vparaplane.ru
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Подтянуть код на боевой сервер
         env:
@@ -35,4 +29,10 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes "$USER@$HOST" "bash /opt/sampo/deploy/pull.sh"
+          ssh -i ~/.ssh/deploy_key \
+            -o StrictHostKeyChecking=accept-new \
+            -o IdentitiesOnly=yes \
+            -o ConnectTimeout=20 \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=4 \
+            "$USER@$HOST" "bash /opt/sampo/deploy/pull.sh"
